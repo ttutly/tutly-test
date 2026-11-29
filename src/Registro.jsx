@@ -1,5 +1,11 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import { createClient } from '@supabase/supabase-js';
+
+/* ─── SUPABASE CONFIG ──────────────────────────────────────────────────────── */
+const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+const supabase = createClient(supabaseUrl, supabaseAnonKey);
 
 /* ─── GLOBAL STYLES ──────────────────────────────────────────────────────── */
 if (!document.getElementById('tutly-registro-styles')) {
@@ -27,6 +33,19 @@ if (!document.getElementById('tutly-registro-styles')) {
     }
     .r-input::placeholder { color: #555; }
     .r-input:focus {
+      border-color: #2F5BEA;
+      box-shadow: 0 0 0 3px rgba(47,91,234,.18);
+    }
+
+    .r-select {
+      width: 100%; padding: 13px 16px;
+      background: #0f0f0f; border: 1px solid #2a2a2a;
+      border-radius: 9px; color: #e5e5e5;
+      font-size: .93rem; font-family: 'Inter', sans-serif;
+      transition: border-color .18s ease, box-shadow .18s ease;
+      outline: none;
+    }
+    .r-select:focus {
       border-color: #2F5BEA;
       box-shadow: 0 0 0 3px rgba(47,91,234,.18);
     }
@@ -61,33 +80,19 @@ if (!document.getElementById('tutly-registro-styles')) {
   document.head.appendChild(s);
 }
 
-/* ─── MINIMIZACIÓN DE DATOS ───────────────────────────────────── */
-/* 
-Datos recopilados y su propósito:
-1. Nombre completo - Para identificar al estudiante ypersonalizar la experiencia
-2. Institución educativa - Para filtrar contenido según el currículo
-3. Grado/curso - Para asignar tutores según nivel académico
-4. Correo electrónico - Para autenticación y comunicación importante
-5. Número de estudiante (opcional) - Para validación académica (solo en instituciones que lo requieran)
-
-Datos PROHIBIDOS de no recopilar:
-- Cédula/ID de identidad
-- Dirección física
-- Notas reales de calificaciones
-- Datos de salud
-- Ubicación en vivo de menores
-*/
-
+/* ─── COMPONENT ─────────────────────────────────────────────────────────── */
 export default function Registro() {
   const [formData, setFormData] = useState({
     nombre: '',
     institucion: '',
     grado: '',
     correo: '',
-    numeroEstudiante: ''
+    numeroEstudiante: '',
+    rol: 'estudiante' // estudiante, profesor
   });
   const [aceptarPrivacidad, setAceptarPrivacidad] = useState(false);
   const [globalErr, setGlobalErr] = useState('');
+  const navigate = useNavigate();
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -95,7 +100,7 @@ export default function Registro() {
     if (globalErr) setGlobalErr('');
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setGlobalErr('');
 
@@ -118,8 +123,35 @@ export default function Registro() {
       return;
     }
 
-    // Registro exitoso
-    alert('Registro exitoso. ¡Bienvenido a TUTLY!');
+    // Registrar usuario en Supabase
+    const { data, error } = await supabase.auth.signUp({
+      email: formData.correo,
+      password: 'TUTLY2026' // Password por defecto
+    });
+
+    if (error) {
+      setGlobalErr(error.message === 'User already registered' 
+        ? 'El correo ya está registrado' 
+        : error.message);
+      return;
+    }
+
+    // Guardar perfil en la tabla profiles
+    const { error: profileError } = await supabase.from('profiles').insert({
+      id: data.user.id,
+      nombre: formData.nombre,
+      institucion: formData.institucion,
+      grado: formData.grado,
+      numero_estudiante: formData.numeroEstudiante || null,
+      rol: formData.rol
+    });
+
+    if (profileError) {
+      console.error('Error al crear perfil:', profileError);
+    }
+
+    // Redirigir al dashboard
+    navigate('/dashboard');
   };
 
   return (
@@ -177,6 +209,27 @@ export default function Registro() {
 
           <form onSubmit={handleSubmit} noValidate style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
 
+            {/* RolUsuario */}
+            <div>
+              <label htmlFor="registro-rol" style={{ display: 'block', fontSize: '.8rem', fontWeight: 600, color: '#a3a3a3', marginBottom: '7px', letterSpacing: '.03em' }}>
+                Tipo de usuario <span style={{ color: '#ef4444' }}>*</span>
+              </label>
+              <select
+                id="registro-rol"
+                name="rol"
+                value={formData.rol}
+                onChange={handleChange}
+                className="r-select"
+                required
+              >
+                <option value="estudiante">📚 Estudiante (busco ayuda)</option>
+                <option value="profesor">👨‍🏫 Profesor (Ofrezco tutorías)</option>
+              </select>
+              <small style={{ color: '#666', marginTop: '4px' }}>
+                Elige según tu perfil en la plataforma
+              </small>
+            </div>
+
             {/* Nombre */}
             <div>
               <label htmlFor="registro-nombre" style={{ display: 'block', fontSize: '.8rem', fontWeight: 600, color: '#a3a3a3', marginBottom: '7px', letterSpacing: '.03em' }}>
@@ -229,23 +282,6 @@ export default function Registro() {
                 required
               />
               <small style={{ color: '#666', marginTop: '4px' }}>Asignamos tutores según tu nivel</small>
-            </div>
-
-            {/* Número de estudiante (opcional) */}
-            <div>
-              <label htmlFor="registro-numero" style={{ display: 'block', fontSize: '.8rem', fontWeight: 600, color: '#a3a3a3', marginBottom: '7px', letterSpacing: '.03em' }}>
-                Número de estudiante (opcional)
-              </label>
-              <input
-                id="registro-numero"
-                type="text"
-                placeholder="Si tu institución lo requiere"
-                name="numeroEstudiante"
-                value={formData.numeroEstudiante}
-                onChange={handleChange}
-                className="r-input"
-              />
-              <small style={{ color: '#666', marginTop: '4px' }}>Solo para validación académica cuando sea necesario</small>
             </div>
 
             {/* Correo */}

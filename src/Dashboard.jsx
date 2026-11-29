@@ -26,28 +26,33 @@ export default function Dashboard() {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [tutorias, setTutorias] = useState([]);
-  const [showPassword, setShowPassword] = useState(false);
+  const [error, setError] = useState('');
   const navigate = useNavigate();
 
   useEffect(() => {
-    // Obtener usuario actual
     const getCurrentUser = async () => {
       const { data: { user } } = await supabase.auth.getUser();
-      setUser(user);
       
       if (!user) {
         navigate('/login');
         return;
       }
       
+      setUser(user);
+      
       // Cargar tutorías del usuario
-      const { data: tutoriasData } = await supabase
+      const { data: tutoriasData, error: tutoriasError } = await supabase
         .from('tutorias')
         .select('*')
         .eq('usuario_id', user.id)
         .order('created_at', { ascending: false });
       
-      setTutorias(tutoriasData || []);
+      if (tutoriasError) {
+        console.error('Error al cargar tutorías:', tutoriasError);
+      } else {
+        setTutorias(tutoriasData || []);
+      }
+      
       setLoading(false);
     };
 
@@ -159,6 +164,21 @@ export default function Dashboard() {
             Crear nueva tutoría
           </button>
 
+          {/* Error Message */}
+          {error && (
+            <div style={{
+              background: 'rgba(239,68,68,.08)',
+              border: '1px solid rgba(239,68,68,.25)',
+              borderRadius: '8px',
+              padding: '16px',
+              marginBottom: '20px',
+              fontSize: '.9rem',
+              color: '#f87171',
+            }}>
+              {error}
+            </div>
+          )}
+
           {/* Tutorías Section */}
           <section style={{
             background: '#1a1a1a',
@@ -192,7 +212,9 @@ export default function Dashboard() {
                       {tutoria.titulo || 'Tutoría sin título'}
                     </h3>
                     <p style={{ fontSize: '.8rem', color: '#888', marginBottom: '8px' }}>
-                      Estado: {tutoria.estado || 'Pendiente'}
+                      Estado: <span style={{ color: tutoria.estado === 'resuelta' ? '#22c55e' : '#f59e0b' }}>
+                        {tutoria.estado || 'pendiente'}
+                      </span>
                     </p>
                     <p style={{ fontSize: '.75rem', color: '#666' }}>
                       Creado: {new Date(tutoria.created_at).toLocaleDateString()}

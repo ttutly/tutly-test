@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 
 /* ─── GLOBAL STYLES ──────────────────────────────────────────────────────── */
 if (!document.getElementById('tutly-crear-styles')) {
@@ -81,7 +81,8 @@ export default function CrearTutoria() {
   const [pregunta, setPregunta] = useState('');
   const [imagen, setImagen] = useState(null);
   const [globalErr, setGlobalErr] = useState('');
-  const [success, setSuccess] = useState(false);
+  const [showResponse, setShowResponse] = useState(false);
+  const navigate = useNavigate();
 
   const handleImageUpload = (e) => {
     const file = e.target.files[0];
@@ -101,8 +102,14 @@ export default function CrearTutoria() {
       return;
     }
 
-    // Simulación de envío a IA
-    setSuccess(true);
+    // Simular respuesta instantánea
+    setTimeout(() => {
+      setShowResponse(true);
+      // Redirigir al dashboard después de mostrar la respuesta
+      setTimeout(() => {
+        navigate('/dashboard');
+      }, 3000);
+    }, 500);
   };
 
   if (success) {
