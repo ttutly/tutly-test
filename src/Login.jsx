@@ -104,8 +104,8 @@ export default function Login() {
         ? 'Credenciales incorrectas' 
         : error.message);
     } else {
-      // Redirigir al panel principal o dashboard
-      navigate('/');
+      // Redirigir al dashboard
+      navigate('/dashboard');
     }
     setLoading(false);
   };
