@@ -1,5 +1,15 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { createClient } from '@supabase/supabase-js';
+
+/* ─── SUPABASE CONFIG ──────────────────────────────────────────────────────── */
+const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+
+// Usar instancia de Supabase global o crear una nueva
+const getSupabase = () => {
+  return createClient(supabaseUrl, supabaseAnonKey);
+};
 
 /* ─── GLOBAL STYLES ──────────────────────────────────────────────────────── */
 if (!document.getElementById('tutly-crear-styles')) {
@@ -9,70 +19,7 @@ if (!document.getElementById('tutly-crear-styles')) {
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     body { background: #0a0a0a; font-family: 'Inter', system-ui, sans-serif; }
-
-    @keyframes fadeUp {
-      from { opacity: 0; transform: translateY(24px); }
-      to   { opacity: 1; transform: translateY(0); }
-    }
-
-    .ct-card { animation: fadeUp .6s cubic-bezier(.22,1,.36,1) both; }
-
-    .ct-input {
-      width: 100%; min-height: 120px; padding: 14px 16px;
-      background: #0f0f0f; border: 1px solid #2a2a2a;
-      border-radius: 10px; color: #e5e5e5;
-      font-size: .93rem; font-family: 'Inter', sans-serif;
-      resize: vertical;
-      transition: border-color .18s ease, box-shadow .18s ease;
-      outline: none;
-    }
-    .ct-input::placeholder { color: #555; }
-    .ct-input:focus {
-      border-color: #2F5BEA;
-      box-shadow: 0 0 0 3px rgba(47,91,234,.18);
-    }
-
-    .ct-textarea {
-      width: 100%; min-height: 120px; padding: 14px 16px;
-      background: #0f0f0f; border: 1px solid #2a2a2a;
-      border-radius: 10px; color: #e5e5e5;
-      font-size: .93rem; font-family: 'Inter', sans-serif;
-      resize: vertical;
-      transition: border-color .18s ease, box-shadow .18s ease;
-      outline: none;
-    }
-    .ct-textarea::placeholder { color: #555; }
-    .ct-textarea:focus {
-      border-color: #2F5BEA;
-      box-shadow: 0 0 0 3px rgba(47,91,234,.18);
-    }
-
-    .ct-btn-primary {
-      width: 100%; padding: 13px;
-      background: linear-gradient(135deg, #2F5BEA, #7c3aed);
-      color: #fff; font-weight: 700; font-size: .95rem;
-      border: none; border-radius: 10px; cursor: pointer;
-      font-family: 'Inter', sans-serif; letter-spacing: .03em;
-      transition: opacity .18s ease, transform .18s ease, box-shadow .18s ease;
-      box-shadow: 0 4px 20px rgba(47,91,234,.28);
-    }
-    .ct-btn-primary:hover:not(:disabled) {
-      opacity: .88; transform: translateY(-1px);
-      box-shadow: 0 8px 28px rgba(47,91,234,.4);
-    }
-    .ct-btn-primary:disabled { opacity: .45; cursor: not-allowed; }
-
-    .ct-ai-warning {
-      background: rgba(245,158,11,.12),
-      border: 1px solid rgba(245,158,11,.35),
-      borderRadius: 10px, padding: 16px, margin-bottom: '20px',
-      border-left: 4px solid #f59e0b;
-    }
-    .ct-ai-warning-title { color: #f59e0b; font-weight: 600; margin-bottom: 8px; }
-
-    @media (max-width: 480px) {
-      .ct-card-wrap { padding: 24px 18px !important; }
-    }
+    @media (max-width: 480px) { .ct-card-wrap { padding: 24px 18px !important; } }
   `;
   document.head.appendChild(s);
 }
@@ -81,8 +28,23 @@ export default function CrearTutoria() {
   const [pregunta, setPregunta] = useState('');
   const [imagen, setImagen] = useState(null);
   const [globalErr, setGlobalErr] = useState('');
-  const [showResponse, setShowResponse] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [user, setUser] = useState(null);
   const navigate = useNavigate();
+
+  // Verificar sesión al montar el componente
+  useEffect(() => {
+    const checkUser = async () => {
+      const { data: { user } } = await getSupabase().auth.getUser();
+      if (!user) {
+        navigate('/login');
+      } else {
+        setUser(user);
+        console.log('Usuario autenticado:', user.id);
+      }
+    };
+    checkUser();
+  }, [navigate]);
 
   const handleImageUpload = (e) => {
     const file = e.target.files[0];
@@ -93,50 +55,60 @@ export default function CrearTutoria() {
     }
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setGlobalErr('');
+    setLoading(true);
 
-    if (!pregunta.trim() && !imagen) {
-      setGlobalErr('Por favor escribe tu duda o adjunta una imagen');
+    if (!user) {
+      navigate('/login');
+      setLoading(false);
       return;
     }
 
-    // Simular respuesta instantánea
-    setTimeout(() => {
-      setShowResponse(true);
-      // Redirigir al dashboard después de mostrar la respuesta
-      setTimeout(() => {
-        navigate('/dashboard');
-      }, 3000);
-    }, 500);
+    if (!pregunta.trim() && !imagen) {
+      setGlobalErr('Por favor escribe tu duda o adjunta una imagen');
+      setLoading(false);
+      return;
+    }
+
+    const supabase = getSupabase();
+    
+    console.log('Creando tutoría para usuario:', user.id);
+    console.log('Pregunta:', pregunta);
+
+    // Guardar tutoría en Supabase
+    const { data, error } = await supabase.from('tutorias').insert({
+      usuario_id: user.id,
+      titulo: 'Tutoría: ' + (pregunta.substring(0, 50) || 'Sin título'),
+      descripcion: pregunta,
+      estado: 'pendiente'
+    }).select();
+
+    if (error) {
+      console.error('Error al guardar tutoría:', error);
+      setGlobalErr(error.message || 'Error al guardar la tutoría');
+    } else {
+      console.log('Tutoría creada:', data);
+      // Redirigir al dashboard
+      navigate('/dashboard');
+    }
+
+    setLoading(false);
   };
 
-  if (success) {
+  // Si no hay usuario, mostrar loading
+  if (!user) {
     return (
       <div style={{
         background: '#0a0a0a', minHeight: '100vh', fontFamily: "'Inter', sans-serif",
-        display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '40px 20px',
+        display: 'flex', alignItems: 'center', justifyContent: 'center'
       }}>
-        <div className="l-success" style={{
-          width: '100%', maxWidth: '420px',
-          background: '#0f1a0f', border: '1px solid #1f4d1f',
-          borderRadius: '16px', padding: '48px 36px', textAlign: 'center',
-        }}>
-          <div style={{
-            width: '52px', height: '52px', borderRadius: '50%',
-            background: 'linear-gradient(135deg, #16a34a, #22c55e)',
-            margin: '0 auto 24px',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-          }}>
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-              <polyline points="20 6 9 17 4 12" />
-            </svg>
-          </div>
-          <h2 style={{ fontSize: '1rem', fontWeight: 700, color: '#86efac', lineHeight: 1.6 }}>
-            Pregunta enviada. Recibirás respuesta en unos minutos.
-          </h2>
-        </div>
+        <div style={{ 
+          width: '50px', height: '50px', border: '3px solid #333',
+          borderTopColor: '#2F5BEA', borderRadius: '50%',
+          animation: 'spin 1s linear infinite'
+        }} />
       </div>
     );
   }
@@ -176,8 +148,15 @@ export default function CrearTutoria() {
         </div>
 
         {/* IA Warning */}
-        <div className="ct-ai-warning">
-          <div className="ct-ai-warning-title">⚠️ Aviso de Inteligencia Artificial</div>
+        <div style={{
+          background: 'rgba(245,158,11,.12)',
+          border: '1px solid rgba(245,158,11,.35)',
+          borderRadius: '10px', padding: '16px', marginBottom: '20px',
+          borderLeft: '4px solid #f59e0b',
+        }}>
+          <div style={{ color: '#f59e0b', fontWeight: 600, marginBottom: '8px' }}>
+            ⚠️ Aviso de Inteligencia Artificial
+          </div>
           <p style={{ fontSize: '.85rem', color: '#a3a3a3', lineHeight: 1.6 }}>
             Esta plataforma utiliza servicios de IA para generar respuestas a tus dudas.
             <br />
@@ -204,7 +183,7 @@ export default function CrearTutoria() {
             </div>
           )}
 
-          <form onSubmit={handleSubmit} noValidate style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
+          <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
 
             {/* Question */}
             <div>
@@ -216,8 +195,13 @@ export default function CrearTutoria() {
                 placeholder="Describe tu duda o escribe la pregunta que necesitas ayuda..."
                 value={pregunta}
                 onChange={e => setPregunta(e.target.value)}
-                className="ct-textarea"
-                required
+                style={{
+                  width: '100%', minHeight: '120px', padding: '13px 16px',
+                  background: '#0f0f0f', border: '1px solid #2a2a2a',
+                  borderRadius: '9px', color: '#e5e5e5',
+                  fontSize: '.93rem', fontFamily: "'Inter', sans-serif'",
+                  resize: 'vertical', outline: 'none'
+                }}
               />
               <small style={{ color: '#666', marginTop: '4px' }}>Describe lo que no entiendes del ejercicio</small>
             </div>
@@ -250,8 +234,14 @@ export default function CrearTutoria() {
             </div>
 
             {/* Submit */}
-            <button type="submit" className="ct-btn-primary">
-              Enviar pregunta
+            <button type="submit" style={{
+              width: '100%', padding: '13px',
+              background: 'linear-gradient(135deg, #2F5BEA, #7c3aed)',
+              color: '#fff', fontWeight: 700, fontSize: '.93rem',
+              border: 'none', borderRadius: '9px', cursor: 'pointer',
+              fontFamily: "'Inter', sans-serif'", letterSpacing: '.03em'
+            }} disabled={loading}>
+              {loading ? 'Guardando...' : 'Crear tutoría'}
             </button>
           </form>
         </div>
