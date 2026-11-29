@@ -1,5 +1,11 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import { createClient } from '@supabase/supabase-js';
+
+/* ─── SUPABASE CONFIG ──────────────────────────────────────────────────────── */
+const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+const supabase = createClient(supabaseUrl, supabaseAnonKey);
 
 /* ─── GLOBAL STYLES ──────────────────────────────────────────────────────── */
 if (!document.getElementById('tutly-login-styles')) {
@@ -75,22 +81,33 @@ if (!document.getElementById('tutly-login-styles')) {
 }
 
 /* ─── COMPONENT ─────────────────────────────────────────────────────────── */
-// Usuarios de prueba predefinidos (para cumplir requisitos de acceso sin datos reales)
-// Credenciales validadas contra base de datos (Supabase auth)
 export default function Login() {
   const [email, setEmail]         = useState('');
   const [password, setPassword]   = useState('');
   const [globalErr, setGlobalErr] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const navigate = useNavigate();
 
-  // Nota: La autenticación real se implementará con Supabase Auth
-  // Estos usuarios son de prueba para validación inicial
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setGlobalErr('');
-    // Placeholder - autenticación real con Supabase
-    // Usuarios de prueba: prueba1@tutly.com / TUTLY2026, prueba2@tutly.com / TUTLY2026, prueba3@tutly.com / TUTLY2026
-    alert('Funcionalidad de login con Supabase Auth pendiente de implementación. Usuarios de prueba disponibles.');
+    setLoading(true);
+
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email: email,
+      password: password,
+    });
+
+    if (error) {
+      setGlobalErr(error.message === 'Invalid login credentials' 
+        ? 'Credenciales incorrectas' 
+        : error.message);
+    } else {
+      // Redirigir al panel principal o dashboard
+      navigate('/');
+    }
+    setLoading(false);
   };
 
   /* ── Form State ── */
@@ -191,8 +208,8 @@ export default function Login() {
             </div>
 
             {/* Submit */}
-            <button type="submit" className="l-btn-primary" style={{ marginTop: '4px' }}>
-              Iniciar Sesión
+            <button type="submit" className="l-btn-primary" style={{ marginTop: '4px' }} disabled={loading}>
+              {loading ? 'Iniciando...' : 'Iniciar Sesión'}
             </button>
           </form>
 
