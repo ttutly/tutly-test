@@ -77,7 +77,7 @@ export default function CrearTutoria() {
     console.log('Creando tutoría para usuario:', user.id);
     console.log('Pregunta:', pregunta);
 
-    // Guardar tutoría en Supabase
+    // Guardar tutoría en Supabase - usando session user
     const { data, error } = await supabase.from('tutorias').insert({
       usuario_id: user.id,
       titulo: 'Tutoría: ' + (pregunta.substring(0, 50) || 'Sin título'),
@@ -150,7 +150,7 @@ export default function CrearTutoria() {
         {/* IA Warning */}
         <div style={{
           background: 'rgba(245,158,11,.12)',
-          border: '1px solid rgba(245,158,11,.35)',
+          border: "1px solid rgba(245,158,11,.35)",
           borderRadius: '10px', padding: '16px', marginBottom: '20px',
           borderLeft: '4px solid #f59e0b',
         }}>
